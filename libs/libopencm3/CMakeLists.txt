@@ -2,7 +2,7 @@ message(CHECK_START "\tLibopencm3")
 
 
 if(NOT DEVICE)
-  message(FATAL_ERROR "\t\tDevice must be defined at project level!\tExample: set(DEVICE stm32f407vg).")
+  message(FATAL_ERROR "\t\tDevice must be defined at project level!\tExample: set(DEVICE stm32f407ve).")
 endif()
 
 
