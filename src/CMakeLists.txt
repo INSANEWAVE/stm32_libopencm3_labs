@@ -1,6 +1,7 @@
 message(CHECK_START "\tSources")
 
-
+set(OPENCM3_DEVICE "stm32f407ve") #Вот тут пишем что у нас за контроллер.
+set(OPENCM3_LIB "opencm3_stm32f4")
 # Название прошивки определяется названием проекта (определено в основном сценарии cmake)
 add_executable(${CMAKE_PROJECT_NAME}
     main.cpp
