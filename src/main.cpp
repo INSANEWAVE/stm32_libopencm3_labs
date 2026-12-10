@@ -1,16 +1,17 @@
-#include <stdint.h>
-#include <libopencm3/stm32/rcc.h>
+#include <stdint.h> //это для использования стандартных целочисленных типов данных, таких как uint8_t, uint16_t, uint32_t и т.д.
+#include <libopencm3/stm32/rcc.h> // это для настройки тактирования периферийных устройств, таких как GPIO, I2C, TIM и т.д.
 #include <libopencm3/stm32/gpio.h>
-#include <libopencm3/stm32/i2c.h>
-#include <libopencm3/cm3/nvic.h>
-#include <libopencm3/stm32/timer.h>
-#include <libopencm3/stm32/syscfg.h>
+#include <libopencm3/stm32/i2c.h> // это для дисплея I2C, который будет использоваться для отображения информации
+#include <libopencm3/cm3/nvic.h> // это для настройки прерываний, которые будут использоваться для таймеров и других периферийных устройств
+#include <libopencm3/stm32/timer.h> // это для настройки таймеров, которые будут использоваться для генерации прерываний и управления ШИМ
+#include <libopencm3/stm32/syscfg.h> // это для настройки режима RMII/MII для Ethernet
+#include <board/led.hpp> // это для управления светодиодом на плате, который будет использоваться для индикации состояния программы
 
-static volatile uint8_t tim2_ticks = 0;
+static volatile uint8_t tim2_ticks = 0; //volatile потому что переменная может изменяться в прерывании, и компилятор не должен оптимизировать её использование.
 
 
 // void delay_ms(uint32_t ms) {
-//     for (uint32_t i = 0; i < ms * 10000; i++) {
+//     for (uint32_t i = 0; i < ms * 10000; i++) { // Отказался от таймера, надо будет удалить потом
 //         __asm__("nop");
 //     }
 // }
@@ -27,7 +28,7 @@ static void tim_setup(void){
                    TIM_CR1_DIR_UP);
 
     timer_set_prescaler(TIM2, 8400 - 1);       // Частота счётчика: 84 МГц / 8400 = 10 кГц
-    timer_set_period(TIM2, 100 - 1); // Прерывание каждые 10 мс
+    timer_set_period(TIM2, 10000 - 1); // Прерывание каждые 10000 тактов счётчика, что соответствует 10 кГц / 10000 = 1 Гц (каждые 1 секунду)
 
     // Применяем настройки и сбрасываем флаг обновления
     timer_generate_event(TIM2, TIM_EGR_UG);
@@ -198,14 +199,21 @@ extern "C" void tim2_isr(void){
 
 
 int main(void) {
+    clock_setup(); // Настраиваем тактирование
+    bool led_state = true; // true — светодиод выключен
+    tim_setup(); // Настраиваем таймер TIM2 для генерации прерываний каждые 10 мс
+    led_init(); // Инициализация светодиода на плате
 
-    clock_setup();
-
-    // Настраиваем Ethernet RMII
     eth_setup_rmii();
 
-    while (true) {
+ while (true) {
+    if (tim2_ticks >= 1) {
+        tim2_ticks = 0;
+
+        led_state = !led_state;
+        led_set_bool(led_state);
     }
+}
 
     return 0;
 }
