@@ -5,7 +5,7 @@ set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/cmake/arm-none-eabi-gcc.cmake
 
 #================================================================================
 project(mk_sw LANGUAGES CXX C ASM)
-set(DEVICE stm32f407vg)
+set(DEVICE stm32f407ve)
 # Поддерживаемые семейства МК см. в файле flsh_n_debug/CMakeLists.txt
 
 
