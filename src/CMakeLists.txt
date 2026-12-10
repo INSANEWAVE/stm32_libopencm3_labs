@@ -4,6 +4,7 @@ message(CHECK_START "\tSources")
 # Название прошивки определяется названием проекта (определено в основном сценарии cmake)
 add_executable(${CMAKE_PROJECT_NAME}
     main.cpp
+    board/led.cpp #подключили рукописную простую библиотеку, пишу для теста чтоб хоть понимать как пишутся библиотеки.
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME}
