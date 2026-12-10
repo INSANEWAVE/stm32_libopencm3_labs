@@ -27,9 +27,9 @@ static void tim_setup(void){
     timer_generate_event(TIM2, TIM_EGR_UG);
     timer_clear_flag(TIM2, TIM_SR_UIF);
     // Разрешаем прерывание обновления таймера
-    //timer_enable_irq(TIM2, TIM_DIER_UIE);
+    timer_enable_irq(TIM2, TIM_DIER_UIE);
     // Разрешаем прерывание в контроллере NVIC
-    //nvic_enable_irq(NVIC_TIM2_IRQ);
+    nvic_enable_irq(NVIC_TIM2_IRQ);
     // Запускаем таймер
     timer_enable_counter(TIM2);
 }
@@ -47,7 +47,7 @@ static void pwm_setup(void) {
     timer_set_prescaler(TIM3, 84 - 1);
 
     // Частота PWM: 1 МГц / 1000 = 1 кГц
-    timer_set_period(TIM3, 1000 - 1);
+    timer_set_period(TIM3, 250 - 1);
 
     // Канал 1
     timer_set_oc_mode(TIM3, TIM_OC1, TIM_OCM_PWM1);
@@ -74,6 +74,7 @@ static void clock_setup(void){
     rcc_periph_clock_enable(RCC_GPIOB); //Тут включается тактирование именно порта B по дефолту И2С
     rcc_periph_clock_enable(RCC_I2C1);
     rcc_periph_clock_enable(RCC_GPIOA);   // для пинов PA6/PA7
+    rcc_periph_clock_enable(RCC_GPIOB);  //Для I2C экранчика
 }
 
 static void led_setup(void) {
@@ -127,9 +128,9 @@ int main(void) {
 
     while (true) {
 
-        if (timer_get_flag(TIM2, TIM_SR_UIF)) {
+        if (tim2_ticks >= 1) {
 
-            timer_clear_flag(TIM2, TIM_SR_UIF);
+            tim2_ticks--;
 
             if (fade_up) {
 
@@ -150,7 +151,7 @@ int main(void) {
             }
 
             timer_set_oc_value(TIM3, TIM_OC1, brightness);
-            timer_set_oc_value(TIM3, TIM_OC2, brightness);
+            timer_set_oc_value(TIM3, TIM_OC2, 1000 - brightness);
         }
     }
 
