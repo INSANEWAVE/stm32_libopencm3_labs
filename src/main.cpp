@@ -16,32 +16,22 @@ static volatile uint8_t tim2_ticks = 0; //volatile потому что пере�
 //     }
 // }
 
+
 static void tim_setup(void){
     // rcc_periph_clock_enable(RCC_TIM13);   // для таймера 13
     // rcc_periph_clock_enable(RCC_TIM14);   // для таймера 14
     rcc_periph_clock_enable(RCC_TIM2);   // Включаем тактирование TIM2
     rcc_periph_reset_pulse(RST_TIM2);
 
-    timer_set_mode(TIM2,
-                   TIM_CR1_CKD_CK_INT,
-                   TIM_CR1_CMS_EDGE,
-                   TIM_CR1_DIR_UP);
+    timer_set_mode(TIM2,TIM_CR1_CKD_CK_INT,TIM_CR1_CMS_EDGE,TIM_CR1_DIR_UP); // Режим таймера 
 
     timer_set_prescaler(TIM2, 8400 - 1);       // Частота счётчика: 84 МГц / 8400 = 10 кГц
     timer_set_period(TIM2, 10000 - 1); // Прерывание каждые 10000 тактов счётчика, что соответствует 10 кГц / 10000 = 1 Гц (каждые 1 секунду)
-
-    // Применяем настройки и сбрасываем флаг обновления
-    timer_generate_event(TIM2, TIM_EGR_UG);
+    timer_generate_event(TIM2, TIM_EGR_UG);    // Применяем настройки и сбрасываем флаг обновления
     timer_clear_flag(TIM2, TIM_SR_UIF);
-
-    // Разрешаем прерывание обновления таймера
-    timer_enable_irq(TIM2, TIM_DIER_UIE);
-
-    // Разрешаем прерывание в контроллере NVIC
-    nvic_enable_irq(NVIC_TIM2_IRQ);
-
-    // Запускаем таймер
-    timer_enable_counter(TIM2);
+    timer_enable_irq(TIM2, TIM_DIER_UIE);    // Разрешаем прерывание обновления таймера
+    nvic_enable_irq(NVIC_TIM2_IRQ);    // Разрешаем прерывание в контроллере NVIC
+    timer_enable_counter(TIM2);    // Запускаем таймер
 }
 
 
