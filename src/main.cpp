@@ -6,16 +6,18 @@
 #include <libopencm3/stm32/timer.h> // это для настройки таймеров, которые будут использоваться для генерации прерываний и управления ШИМ
 #include <libopencm3/stm32/syscfg.h> // это для настройки режима RMII/MII для Ethernet
 #include <board/led.hpp> // это для управления светодиодом на плате, который будет использоваться для индикации состояния программы
+#include <libopencm3/ethernet/mac_stm32fxx7.h>
+#include <libopencm3/ethernet/mac.h>
+#include <libopencm3/ethernet/phy.h>
 
 static volatile uint8_t tim2_ticks = 0; //volatile потому что переменная может изменяться в прерывании, и компилятор не должен оптимизировать её использование.
-
+uint8_t PHY_LAN8720 = 0;    // Адрес PHY LAN8720, который будет использоваться для инициализации Ethernet
 
 // void delay_ms(uint32_t ms) {
 //     for (uint32_t i = 0; i < ms * 10000; i++) { // Отказался от таймера, надо будет удалить потом
 //         __asm__("nop");
 //     }
 // }
-
 
 static void tim_setup(void){
     // rcc_periph_clock_enable(RCC_TIM13);   // для таймера 13
@@ -26,7 +28,7 @@ static void tim_setup(void){
     timer_set_mode(TIM2,TIM_CR1_CKD_CK_INT,TIM_CR1_CMS_EDGE,TIM_CR1_DIR_UP); // Режим таймера 
 
     timer_set_prescaler(TIM2, 8400 - 1);       // Частота счётчика: 84 МГц / 8400 = 10 кГц
-    timer_set_period(TIM2, 10000 - 1); // Прерывание каждые 10000 тактов счётчика, что соответствует 10 кГц / 10000 = 1 Гц (каждые 1 секунду)
+    timer_set_period(TIM2, 200 - 1); // Прерывание каждые 2000 тактов счётчика, что соответствует 10 кГц / 2000 = 5 Гц (каждые 0.2 секунды)
     timer_generate_event(TIM2, TIM_EGR_UG);    // Применяем настройки и сбрасываем флаг обновления
     timer_clear_flag(TIM2, TIM_SR_UIF);
     timer_enable_irq(TIM2, TIM_DIER_UIE);    // Разрешаем прерывание обновления таймера
@@ -34,57 +36,16 @@ static void tim_setup(void){
     timer_enable_counter(TIM2);    // Запускаем таймер
 }
 
-
-static void pwm_setup(void) {
-
-    rcc_periph_clock_enable(RCC_TIM3);
-    rcc_periph_reset_pulse(RST_TIM3);
-
-    timer_set_mode(TIM3,
-                   TIM_CR1_CKD_CK_INT,
-                   TIM_CR1_CMS_EDGE,
-                   TIM_CR1_DIR_UP);
-
-    // Частота счётчика: 84 МГц / 84 = 1 МГц
-    timer_set_prescaler(TIM3, 84 - 1);
-
-    // Частота PWM: 1 МГц / 1000 = 1 кГц
-    timer_set_period(TIM3, 250 - 1);
-
-    // Канал 1
-    timer_set_oc_mode(TIM3, TIM_OC1, TIM_OCM_PWM1);
-    timer_set_oc_polarity_low(TIM3, TIM_OC1);
-    timer_enable_oc_preload(TIM3, TIM_OC1);
-    timer_set_oc_value(TIM3, TIM_OC1, 0);
-    timer_enable_oc_output(TIM3, TIM_OC1);
-
-    // Канал 2
-    timer_set_oc_mode(TIM3, TIM_OC2, TIM_OCM_PWM1);
-    timer_set_oc_polarity_low(TIM3, TIM_OC2);
-    timer_enable_oc_preload(TIM3, TIM_OC2);
-    timer_set_oc_value(TIM3, TIM_OC2, 0);
-    timer_enable_oc_output(TIM3, TIM_OC2);
-
-    timer_generate_event(TIM3, TIM_EGR_UG);
-    timer_clear_flag(TIM3, TIM_SR_UIF);
-
-    timer_enable_counter(TIM3);
-}
-
-
 static void clock_setup(void){
     rcc_clock_setup_pll(&rcc_hse_8mhz_3v3[RCC_CLOCK_3V3_168MHZ]); //настраиваем системное тактирование
     rcc_periph_clock_enable(RCC_GPIOB); //Тут включается тактирование именно порта B по дефолту И2С
     rcc_periph_clock_enable(RCC_GPIOA);   // для пинов PA6/PA7
-    rcc_periph_clock_enable(RCC_GPIOB);  //Для I2C экранчика
 }
-
 
 static void led_setup(void) {
     gpio_mode_setup(GPIOA, GPIO_MODE_AF, GPIO_PUPD_NONE, GPIO6);
     gpio_set_af(GPIOA, GPIO_AF2, GPIO6);
 }
-
 
 static void i2c_setup(void){
     rcc_periph_clock_enable(RCC_I2C1);
@@ -114,7 +75,7 @@ static void i2c_setup(void){
 static void eth_setup_rmii(void){
 
     rcc_periph_clock_enable(RCC_SYSCFG); // Устанавливаем бит в регистр, этот бит говорит какой режим Ethernet MAC использовать
-
+    
     SYSCFG_PMC |= (1U << 23); // RMII значит 1, если бы был MII то ставили бы 0.
 
 
@@ -175,7 +136,30 @@ static void eth_setup_rmii(void){
     rcc_periph_clock_enable(RCC_ETHMAC);
     rcc_periph_clock_enable(RCC_ETHMACTX);
     rcc_periph_clock_enable(RCC_ETHMACRX);
+    //Сбросим периферию Ethernet, чтобы убедиться, что она находится в известном состоянии
+    rcc_periph_reset_pulse(RST_ETHMAC);
+    // инициализируем делитель тактовой частоты для PHY, чтобы он работал в правильном диапазоне частот. В данном случае мы используем делитель 102, что соответствует частоте 1.68 МГц при тактовой частоте 168 МГц.
+    ETH_MACMIIAR = ETH_MACMIIAR_CR_HCLK_DIV_102;
 }
+
+bool phy_id_scan(void){
+        for(uint8_t i = 0; i < 32; i++){
+        uint16_t id1 = eth_smi_read(i, 2);
+        uint16_t id2 = eth_smi_read(i, 3);
+            if(id1 == 0x0007 && (id2 & 0xFFF0) == 0xC0F0){ // Логика проверки идентификатора PHY LAN8720: регистр 2 должен быть равен 0x0007, а регистр 3 должен иметь старшие 12 бит равными 0xC0F. Младшие 4 бита регистра 3 могут быть любыми, поэтому мы используем побитовое И с маской 0xFFF0 для сравнения только старших 12 бит.
+                PHY_LAN8720 = i; // Сохраняем адрес PHY LAN8720
+                return true;
+            }
+    }
+     return false;
+}
+
+void eth_mac_init(void){
+    eth_init(PHY_LAN8720, ETH_CLK_150_168MHZ); // Инициализация Ethernet с найденным адресом PHY и частотой тактирования
+}
+
+
+
 
 
 // Обработчик прерывания таймера TIM2
@@ -188,22 +172,34 @@ extern "C" void tim2_isr(void){
 }
 
 
-int main(void) {
-    clock_setup(); // Настраиваем тактирование
-    bool led_state = true; // true — светодиод выключен
-    tim_setup(); // Настраиваем таймер TIM2 для генерации прерываний каждые 10 мс
-    led_init(); // Инициализация светодиода на плате
 
+int main(void) {
+    bool led_mode = 1;
+    clock_setup(); // Настраиваем тактирование
+    tim_setup(); // Настраиваем таймер TIM2 для генерации прерываний каждую секунду
+    
+    
     eth_setup_rmii();
+    if (phy_id_scan()) { // Сканируем адреса PHY и находим адрес LAN8720
+        eth_mac_init(); // Инициализация Ethernet с найденным адресом PHY ЕСЛИ он найден
+        //eth_start(); // Запуск Ethernet с найденным адресом PHY
+    }
+    if(led_mode){
+          led_init_pwm(); // Инициализация светодиода на плате для ШИМ
+    }else{
+        led_init_IO(); // Инициализация светодиода на плате
+    }
+ 
+
+
 
  while (true) {
     if (tim2_ticks >= 1) {
         tim2_ticks = 0;
-
-        led_state = !led_state;
-        led_set_bool(led_state);
+        led_control(led_mode);
+        }
     }
+     return 0;
 }
 
-    return 0;
-}
+   
