@@ -9,9 +9,13 @@
 #include <libopencm3/ethernet/mac_stm32fxx7.h>
 #include <libopencm3/ethernet/mac.h>
 #include <libopencm3/ethernet/phy.h>
+#include <cstdio>
+#include <string>
+
 
 static volatile uint8_t tim2_ticks = 0; //volatile потому что переменная может изменяться в прерывании, и компилятор не должен оптимизировать её использование.
 uint8_t PHY_LAN8720 = 0;    // Адрес PHY LAN8720, который будет использоваться для инициализации Ethernet
+uint8_t pwm_value = 0; // Для функции-геттера которая позволит смотреть значение из led.cpp
 
 // void delay_ms(uint32_t ms) {
 //     for (uint32_t i = 0; i < ms * 10000; i++) { // Отказался от таймера, надо будет удалить потом
@@ -158,9 +162,10 @@ void eth_mac_init(void){
     eth_init(PHY_LAN8720, ETH_CLK_150_168MHZ); // Инициализация Ethernet с найденным адресом PHY и частотой тактирования
 }
 
-
-
-
+void message_send(){
+uint8_t pwm_value = led_get_pwm();
+std::string message = "Текущая яркость светодиода: " + std::to_string(pwm_value) + "из 250 единиц \n";
+}
 
 // Обработчик прерывания таймера TIM2
 // extern "C" необходим, чтобы имя функции совпадало с именем обработчика в таблице векторов libopencm3.
@@ -197,8 +202,10 @@ int main(void) {
     if (tim2_ticks >= 1) {
         tim2_ticks = 0;
         led_control(led_mode);
+        pwm_value = led_get_pwm();
         }
     }
+
      return 0;
 }
 

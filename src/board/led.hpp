@@ -6,3 +6,4 @@ void led_init_pwm(void);// PWM для плавного мигания
 void led_set_bool(bool state);// Управляем светодиодом на плате, который подключен к пину PB6. Если state = true, то включаем светодиод, иначе выключаем.
 void led_set_pwm(uint16_t value);// Управляем светодиодом на плате, который подключен к пину PB6. Устанавливаем значение PWM.
 void led_control(bool mode);// 1 - Режим ШИМ а 0 - режим дискретный
+uint8_t led_get_pwm(void);

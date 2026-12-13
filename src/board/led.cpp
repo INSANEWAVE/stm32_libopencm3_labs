@@ -59,6 +59,11 @@ void led_init_pwm(void){
     pwm_setup();
 }
 
+uint8_t led_get_pwm(void)
+{
+    return pwm;
+}
+
 
 void led_set_bool(bool state){
     if(state){

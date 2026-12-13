@@ -1,35 +1,73 @@
-message(CHECK_START "\tSources")
+message(CHECK_START "Sources")
 
+# -------------------------------------------------
+# Исходники основной программы
+# -------------------------------------------------
 
-# Название прошивки определяется названием проекта (определено в основном сценарии cmake)
-add_executable(${CMAKE_PROJECT_NAME}
+set(APP_SOURCES
     main.cpp
-    board/led.cpp #подключили рукописную простую библиотеку, пишу для теста чтоб хоть понимать как пишутся библиотеки.
+
+    # Управление светодиодом
+    board/led.cpp
+
+    # Сетевые модули добавим позже:
+    network/ethernet.cpp
+    network/tcp_server.cpp
 )
+
+# -------------------------------------------------
+# Создание исполняемого файла
+# -------------------------------------------------
+
+add_executable(${CMAKE_PROJECT_NAME}
+    ${APP_SOURCES}
+)
+
+# -------------------------------------------------
+# Пути к заголовочным файлам
+# -------------------------------------------------
 
 target_include_directories(${CMAKE_PROJECT_NAME}
     PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-# Папки библиотек должны включаться в основной сценарии заранее
+# -------------------------------------------------
+# Подключение libopencm3
+# -------------------------------------------------
+
 target_link_libraries(${CMAKE_PROJECT_NAME}
     PRIVATE
-    libopencm3
+        libopencm3
 )
 
+# -------------------------------------------------
+# Стандарты языков
+# -------------------------------------------------
+
 set_target_properties(${CMAKE_PROJECT_NAME}
-        PROPERTIES
+    PROPERTIES
+        C_STANDARD 99
+        C_STANDARD_REQUIRED YES
+        C_EXTENSIONS NO
+
         CXX_STANDARD 17
         CXX_STANDARD_REQUIRED YES
         CXX_EXTENSIONS NO
 )
 
-# Копирование готовой прошивки в папку сборки проекта для отладчика cortex-debug
+# -------------------------------------------------
+# Копирование прошивки после сборки
+# -------------------------------------------------
+
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}
     POST_BUILD
-    COMMAND cmake -E copy ${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_PROJECT_NAME} ${CMAKE_BINARY_DIR}/firmware
-)
 
+    COMMAND ${CMAKE_COMMAND} -E copy
+        "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>"
+        "${CMAKE_BINARY_DIR}/firmware"
+
+    VERBATIM
+)
 
 message(CHECK_PASS "Done")
