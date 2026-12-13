@@ -1,8 +1,21 @@
-#pragma once // это директива препроцессора, которая предотвращает многократное включение одного и того же заголовочного файла в проекте.
-#include <stdint.h> // это для использования стандартных целочисленных типов данных, таких как uint8_t, uint16_t, uint32_t и т.д.
 
-void server_init(void);//
+#pragma once
 
-void send_to_buffer(const char *data, uint16_t lenght);
+#include <stdint.h>
 
+// Создание TCP-сервера на порту 5000.
+// true — сервер создан успешно.
+
+bool server_init(void);
+
+// Добавление данных в очередь отправки.
+void send_to_buffer(
+    const char *data,
+    uint16_t length
+);
+
+// Отправка данных клиенту.
 void send_buffer_to_client(void);
+
+// Проверка подключения клиента.
+bool server_is_connected(void);

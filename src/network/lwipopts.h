@@ -1,5 +1,6 @@
 #ifndef LWIPOPTS_H
 #define LWIPOPTS_H
+#define LWIP_TIMERS 1
 
 /* Работа без RTOS */
 #define NO_SYS                      1

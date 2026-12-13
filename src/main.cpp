@@ -11,6 +11,14 @@
 #include <libopencm3/ethernet/phy.h>
 #include <cstdio>
 #include <string>
+#include <network/ethernet.hpp>
+#include <network/tcp_server.hpp>
+#include <network/sys_now.hpp>
+
+#include <lwip/timeouts.h>
+
+#include <cstring>
+#include <cstdio>
 
 
 static volatile uint8_t tim2_ticks = 0; //volatile потому что переменная может изменяться в прерывании, и компилятор не должен оптимизировать её использование.
@@ -162,51 +170,146 @@ void eth_mac_init(void){
     eth_init(PHY_LAN8720, ETH_CLK_150_168MHZ); // Инициализация Ethernet с найденным адресом PHY и частотой тактирования
 }
 
-void message_send(){
-uint8_t pwm_value = led_get_pwm();
-std::string message = "Текущая яркость светодиода: " + std::to_string(pwm_value) + "из 250 единиц \n";
+static void message_send(void)
+{
+    char message[96];
+
+    uint8_t brightness = led_get_pwm();
+
+    int length = snprintf(
+        message,
+        sizeof(message),
+        "LED brightness: %u/250\r\n",
+        brightness
+    );
+
+    if (length > 0) {
+
+        send_to_buffer(
+            message,
+            static_cast<uint16_t>(length)
+        );
+    }
 }
 
 // Обработчик прерывания таймера TIM2
 // extern "C" необходим, чтобы имя функции совпадало с именем обработчика в таблице векторов libopencm3.
-extern "C" void tim2_isr(void){
+extern "C" void tim2_isr(void)
+{
     if (timer_get_flag(TIM2, TIM_SR_UIF)) {
+
         timer_clear_flag(TIM2, TIM_SR_UIF);
+
         tim2_ticks++;
+
+        // Системное время lwIP.
+        sys_now_tick_20ms();
     }
 }
 
 
 
-int main(void) {
-    bool led_mode = 1;
-    clock_setup(); // Настраиваем тактирование
-    tim_setup(); // Настраиваем таймер TIM2 для генерации прерываний каждую секунду
-    
-    
+
+int main(void)
+{
+    bool led_mode = true;
+
+    bool network_ready = false;
+
+    // -------------------------------------------------
+    // Hardware initialization
+    // -------------------------------------------------
+
+    clock_setup();
+
+    tim_setup();
+
+    // -------------------------------------------------
+    // Ethernet initialization
+    // -------------------------------------------------
+
     eth_setup_rmii();
-    if (phy_id_scan()) { // Сканируем адреса PHY и находим адрес LAN8720
-        eth_mac_init(); // Инициализация Ethernet с найденным адресом PHY ЕСЛИ он найден
-        //eth_start(); // Запуск Ethernet с найденным адресом PHY
-    }
-    if(led_mode){
-          led_init_pwm(); // Инициализация светодиода на плате для ШИМ
-    }else{
-        led_init_IO(); // Инициализация светодиода на плате
-    }
- 
 
+    if (phy_id_scan()) {
 
+        // Инициализация MAC и PHY.
+        eth_mac_init();
 
- while (true) {
-    if (tim2_ticks >= 1) {
-        tim2_ticks = 0;
-        led_control(led_mode);
-        pwm_value = led_get_pwm();
+        // Инициализация DMA, lwIP и netif.
+        network_ready = ethernet_init();
+
+        if (network_ready) {
+
+            // Запуск TCP-сервера.
+            if (!server_init()) {
+                network_ready = false;
+            }
         }
     }
 
-     return 0;
+    // -------------------------------------------------
+    // LED initialization
+    // -------------------------------------------------
+
+    if (led_mode) {
+        led_init_pwm();
+    }
+    else {
+        led_init_IO();
+    }
+
+    // -------------------------------------------------
+    // Main loop
+    // -------------------------------------------------
+
+    uint32_t last_telemetry = 0;
+
+    while (true) {
+
+        // ---------------------------------------------
+        // LED control
+        // ---------------------------------------------
+
+        if (tim2_ticks >= 1) {
+
+            tim2_ticks = 0;
+
+            if (led_get_auto()) {
+                led_control(led_mode);
+            }
+        }
+
+        // ---------------------------------------------
+        // Ethernet / lwIP
+        // ---------------------------------------------
+
+        if (network_ready) {
+
+            // Принимаем Ethernet-кадры.
+            ethernet_poll();
+
+            // Обслуживаем таймеры lwIP.
+            sys_check_timeouts();
+
+            // Отправляем накопленные данные.
+            send_buffer_to_client();
+
+            // -----------------------------------------
+            // Telemetry every 1000 ms
+            // -----------------------------------------
+
+            uint32_t now = sys_now();
+
+            if ((uint32_t)(now - last_telemetry) >= 1000U) {
+
+                last_telemetry = now;
+
+                message_send();
+            }
+        }
+    }
+
+    return 0;
 }
 
    

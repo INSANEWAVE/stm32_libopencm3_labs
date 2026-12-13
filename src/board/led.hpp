@@ -1,5 +1,7 @@
 #pragma once // это директива препроцессора, которая предотвращает многократное включение одного и того же заголовочного файла в проекте.
 #include <stdint.h> // это для использования стандартных целочисленных типов данных, таких как uint8_t, uint16_t, uint32_t и т.д.
+void led_set_auto(bool enable);
+bool led_get_auto(void);
 
 void led_init_IO(void);// Дискретное для IO мигания
 void led_init_pwm(void);// PWM для плавного мигания

@@ -1,51 +1,37 @@
-message(CHECK_START "Sources")
 
-# -------------------------------------------------
-# Исходники основной программы
-# -------------------------------------------------
+message(CHECK_START "Sources")
 
 set(APP_SOURCES
     main.cpp
 
-    # Управление светодиодом
+    # Board
     board/led.cpp
 
-    # Сетевые модули добавим позже:
+    # Ethernet / lwIP
     network/ethernet.cpp
     network/tcp_server.cpp
+    network/sys_now.cpp
 )
-
-# -------------------------------------------------
-# Создание исполняемого файла
-# -------------------------------------------------
 
 add_executable(${CMAKE_PROJECT_NAME}
     ${APP_SOURCES}
 )
 
-# -------------------------------------------------
-# Пути к заголовочным файлам
-# -------------------------------------------------
-
-target_include_directories(${CMAKE_PROJECT_NAME}
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}
+# Заголовочные файлы
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/network
+    ${CMAKE_SOURCE_DIR}/libs/lwip/src/include
 )
 
-# -------------------------------------------------
-# Подключение libopencm3
-# -------------------------------------------------
-
+# Библиотеки
 target_link_libraries(${CMAKE_PROJECT_NAME}
     PRIVATE
         libopencm3
         lwipcore
 )
 
-# -------------------------------------------------
 # Стандарты языков
-# -------------------------------------------------
-
 set_target_properties(${CMAKE_PROJECT_NAME}
     PROPERTIES
         C_STANDARD 99
@@ -57,10 +43,7 @@ set_target_properties(${CMAKE_PROJECT_NAME}
         CXX_EXTENSIONS NO
 )
 
-# -------------------------------------------------
-# Копирование прошивки после сборки
-# -------------------------------------------------
-
+# Копирование ELF
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME}
     POST_BUILD
 

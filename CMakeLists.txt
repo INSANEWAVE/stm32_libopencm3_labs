@@ -1,26 +1,56 @@
+
 # Минимальная версия CMake
 cmake_minimum_required(VERSION 3.25)
 
-# Компилятор ARM GCC.
-# Важно: указать до команды project().
+# ARM Toolchain
 set(CMAKE_TOOLCHAIN_FILE
     "${CMAKE_CURRENT_LIST_DIR}/cmake/arm-none-eabi-gcc.cmake"
 )
 
-# Название проекта и используемые языки
 project(mk_sw LANGUAGES C CXX ASM)
 
 # Микроконтроллер
 set(DEVICE stm32f407ve)
 
-# Генерация compile_commands.json для VS Code
+# Генерация compile_commands.json
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Подключаем библиотеки
+# -------------------------------------------------
+# libopencm3
+# -------------------------------------------------
+
 add_subdirectory(libs/libopencm3)
 
-# Подключаем основную программу
+# -------------------------------------------------
+# lwIP
+# -------------------------------------------------
+
+set(LWIP_DIR
+    "${CMAKE_CURRENT_SOURCE_DIR}/libs/lwip"
+)
+
+set(LWIP_INCLUDE_DIRS
+    "${LWIP_DIR}/src/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/network"
+)
+
+set(LWIP_COMPILER_FLAGS "")
+set(LWIP_DEFINITIONS "")
+
+# Не используем SLIP-интерфейс
+set(LWIP_EXCLUDE_SLIPIF ON)
+
+# Подключаем официальные списки исходников lwIP
+include("${LWIP_DIR}/src/Filelists.cmake")
+
+# -------------------------------------------------
+# Основная программа
+# -------------------------------------------------
+
 add_subdirectory(src)
 
-# Подключаем конфигурацию прошивки и отладки
+# -------------------------------------------------
+# Прошивка и отладка
+# -------------------------------------------------
+
 add_subdirectory(flash_n_debug)

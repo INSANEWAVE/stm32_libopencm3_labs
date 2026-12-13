@@ -9,6 +9,7 @@
 static bool led_state = true; // true — светодиод выключен, изначальное состояние
 static uint8_t pwm = 0; // Переменная для хранения значения ШИМ
 static bool pwm_vector = true; // true — увеличиваем значение ШИМ, false — уменьшаем значение ШИМ
+static bool led_auto = true;
 
 void led_init_IO(void){
     rcc_periph_clock_enable(RCC_GPIOA);
@@ -73,9 +74,15 @@ void led_set_bool(bool state){
     }
 }
 
-void led_set_pwm(uint16_t value){
+void led_set_pwm(uint16_t value)
+{
+    if (value > 250) {
+        value = 250;
+    }
 
-    timer_set_oc_value(TIM3, TIM_OC1, value);
+    pwm = static_cast<uint8_t>(value);
+
+    timer_set_oc_value(TIM3, TIM_OC1, pwm);
 }
 
 void led_control(bool mode){// 1 - Режим ШИМ а 0 - режим дискретный
@@ -98,6 +105,15 @@ void led_control(bool mode){// 1 - Режим ШИМ а 0 - режим диск�
             led_set_bool(led_state); // передаём инвертированное состояние
         }
         
+}
+void led_set_auto(bool enable)
+{
+    led_auto = enable;
+}
+
+bool led_get_auto(void)
+{
+    return led_auto;
 }
 
 
